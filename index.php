@@ -2,10 +2,12 @@
 
 require_once __DIR__ . '/includes/auth.php';
 
+// Determine whether navigation and calls to action should serve a logged-in user.
 $isLoggedIn = isLoggedIn();
 $isAdmin = $isLoggedIn && ($_SESSION['role'] ?? '') === 'admin';
 
 if ($isLoggedIn) {
+    // Direct each role to its matching dashboard; guests go to login instead.
     $dashboardLink = $isAdmin
         ? 'admin/dashboard.php'
         : 'dashboard.php';

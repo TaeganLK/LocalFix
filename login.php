@@ -5,8 +5,10 @@ require_once __DIR__ . '/includes/csrf.php';
 $error = '';
 $email = '';
 
+// Process credentials only after the login form is submitted.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    // Reject the request if it did not come from a valid form session.
     if (!validateCsrfToken()) {
         http_response_code(403);
         exit('Invalid security token. Please refresh the page and try again.');
@@ -19,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter your email address and password.';
     } else {
 
+        // Look up the account by email using a prepared statement.
         $stmt = $pdo->prepare(
             'SELECT user_id, full_name, email, password_hash, role
              FROM users
@@ -28,10 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
+        // Verify the submitted password against the stored password hash.
         if ($user && password_verify($password, $user['password_hash'])) {
 
+            // Replace the session ID to reduce the risk of session fixation.
             session_regenerate_id(true);
 
+            // Store the authenticated user's details for use across protected pages.
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['full_name'] = $user['full_name'];
             $_SESSION['email'] = $user['email'];
@@ -40,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Generate a fresh CSRF token after login.
             unset($_SESSION['csrf_token']);
 
+            // Send admins and residents to their respective dashboards.
             if ($user['role'] === 'admin') {
                 header('Location: admin/dashboard.php');
             } else {
@@ -54,6 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Create or reuse a CSRF token for the login form.
 $csrfToken = generateCsrfToken();
 ?>
 

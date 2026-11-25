@@ -6,18 +6,22 @@ $errors = [];
 $fullName = '';
 $email = '';
 
+// Process and validate registration details only when the form is submitted.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    // Reject the request if it did not come from a valid form session.
     if (!validateCsrfToken()) {
         http_response_code(403);
         exit('Invalid security token. Please refresh the page and try again.');
     }
 
+    // Trim name and email input while allowing the password fields to remain unchanged.
     $fullName = trim($_POST['full_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
+    // Collect validation errors so they can be shown together to the user.
     if ($fullName === '' || strlen($fullName) > 100) {
         $errors[] = 'Please enter a valid full name.';
     }
@@ -36,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
 
+        // Check for an existing account before inserting the new resident.
         $check = $pdo->prepare(
             'SELECT user_id FROM users WHERE email = ?'
         );
@@ -46,8 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'An account with this email already exists.';
         } else {
 
+            // Hash the password so plain-text credentials are not stored in the database.
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
+            // Use a prepared statement to safely insert the validated registration data.
             $insert = $pdo->prepare(
                 'INSERT INTO users (full_name, email, password_hash, role)
                  VALUES (?, ?, ?, ?)'
@@ -60,12 +67,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'resident'
             ]);
 
+            // Redirect after successful registration to prevent duplicate form submissions.
             header('Location: login.php?registered=1');
             exit;
         }
     }
 }
 
+// Create or reuse a CSRF token for the registration form.
 $csrfToken = generateCsrfToken();
 ?>
 

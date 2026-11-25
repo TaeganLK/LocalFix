@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/csrf.php';
 
 requireLogin();
 
+// Resident reports must not be accessible to admin users.
 if (($_SESSION['role'] ?? '') !== 'resident') {
     header('Location: admin/dashboard.php');
     exit;
@@ -16,17 +17,21 @@ $location = '';
 $description = '';
 $selectedCategory = '';
 
+// Process the form only after a POST submission.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    // Reject submissions with an invalid or missing CSRF token.
     if (!validateCsrfToken()) {
         http_response_code(403);
         exit('Invalid security token. Please refresh the page and try again.');
     }
 
+    // Keep the submitted values available when validation errors are displayed.
     $selectedCategory = $_POST['category_id'] ?? '';
     $location = trim($_POST['location'] ?? '');
     $description = trim($_POST['description'] ?? '');
 
+    // Validate the category type and required report fields.
     if (!ctype_digit((string) $selectedCategory)) {
         $errors[] = 'Please select a valid fault category.';
     }
@@ -41,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
 
+        // Confirm the category still exists before creating the report.
         $categoryCheck = $pdo->prepare(
             'SELECT category_id FROM categories WHERE category_id = ?'
         );
@@ -51,8 +57,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'The selected category does not exist.';
         } else {
 
+            // Generate a unique, human-readable reference for each submitted report.
             $referenceNumber = 'LF-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(6)));
 
+            // Insert the report using a prepared statement for safe database access.
             $stmt = $pdo->prepare(
                 'INSERT INTO reports
                 (reference_number, user_id, category_id, location, description, status)
@@ -68,16 +76,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'Submitted'
             ]);
 
+            // Redirect after saving to prevent duplicate submissions from a refresh.
             header('Location: my_reports.php?submitted=1');
             exit;
         }
     }
 }
 
+// Load categories alphabetically for the report form dropdown.
 $categories = $pdo->query(
     'SELECT category_id, category_name FROM categories ORDER BY category_name'
 )->fetchAll();
 
+// Create or reuse a CSRF token for the report form.
 $csrfToken = generateCsrfToken();
 
 ?>

@@ -5,11 +5,13 @@ require_once __DIR__ . '/includes/csrf.php';
 
 requireLogin();
 
+// Keep admin users in the admin area instead of the resident dashboard.
 if (($_SESSION['role'] ?? '') !== 'resident') {
     header('Location: /LocalFix/admin/dashboard.php');
     exit;
 }
 
+// The logout form uses this token to prevent cross-site request forgery.
 $csrfToken = generateCsrfToken();
 $userId = $_SESSION['user_id'];
 
