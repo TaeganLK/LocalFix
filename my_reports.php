@@ -31,6 +31,23 @@ $stmt = $pdo->prepare(
 
 $stmt->execute([$_SESSION['user_id']]);
 $reports = $stmt->fetchAll();
+
+$historyByReport = [];
+if ($reports) {
+    // Load status updates only for reports owned by the signed-in resident.
+    $historyStmt = $pdo->prepare(
+        'SELECT report_updates.report_id, report_updates.status, report_updates.created_at
+         FROM report_updates
+         INNER JOIN reports ON reports.report_id = report_updates.report_id
+         WHERE reports.user_id = ?
+         ORDER BY report_updates.created_at DESC, report_updates.update_id DESC'
+    );
+    $historyStmt->execute([$_SESSION['user_id']]);
+
+    foreach ($historyStmt as $update) {
+        $historyByReport[$update['report_id']][] = $update;
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -580,6 +597,26 @@ $reports = $stmt->fetchAll();
                                 </p>
 
                             </div>
+
+                            <details class="border-top mt-3 pt-3">
+                                <summary class="fw-semibold">Status History</summary>
+
+                                <?php $history = $historyByReport[$report['report_id']] ?? []; ?>
+                                <?php if ($history): ?>
+                                    <ul class="list-group list-group-flush mt-2">
+                                        <?php foreach ($history as $update): ?>
+                                            <li class="list-group-item px-0 d-flex flex-wrap justify-content-between gap-2">
+                                                <strong><?= htmlspecialchars($update['status']) ?></strong>
+                                                <span class="text-muted small">
+                                                    <?= date('d M Y, H:i', strtotime($update['created_at'])) ?>
+                                                </span>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <p class="text-muted small mt-2 mb-0">No status updates yet.</p>
+                                <?php endif; ?>
+                            </details>
 
                         </div>
 
